@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Project Dashboard</title>
+<meta name="description" content="Live status, roadmap and history for every active project." />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#faf9f6" />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<style>
+  :root {
+    --bg:        #faf9f6;
+    --surface:   #ffffff;
+    --panel:     #f6f4ef;
+    --ink:       #1c1b19;
+    --muted:     #77736c;
+    --faint:     #a6a29a;
+    --hairline:  #e9e6df;
+    --accent:    #4a5d4e;
+    --accent-ink:#2f3d33;
+
+    --ring:       #6f8a74;
+    --ring-track: #e7e4dd;
+
+    --ok:    #4a7a5a;   --ok-bg:  #eaf1eb;
+    --warn:  #9a7326;   --warn-bg:#f5efe2;
+    --info:  #3f6079;   --info-bg:#e9eff3;
+    --idle:  #6f6b64;   --idle-bg:#eeece7;
+
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(28,27,25,.04), 0 8px 24px rgba(28,27,25,.05);
+    --maxw: 1180px;
+    --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: var(--sans); font-size: 15px; line-height: 1.55;
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  }
+  a { color: inherit; }
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 24px 96px; }
+
+  /* ---- Header ---- */
+  header.top {
+    position: sticky; top: 0; z-index: 20;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: saturate(1.2) blur(8px); -webkit-backdrop-filter: saturate(1.2) blur(8px);
+    border-bottom: 1px solid var(--hairline);
+  }
+  .top-inner {
+    max-width: var(--maxw); margin: 0 auto; padding: 22px 24px 20px;
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+  }
+  .brand h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+  .brand p { margin: 3px 0 0; color: var(--muted); font-size: 13.5px; }
+  .controls { display: flex; align-items: center; gap: 14px; }
+  .stamp { font-size: 12px; color: var(--faint); font-family: var(--mono); white-space: nowrap; }
+  .stamp b { color: var(--muted); font-weight: 500; }
+  button.refresh {
+    appearance: none; border: 1px solid var(--hairline); background: var(--surface); color: var(--ink);
+    font: inherit; font-size: 13px; font-weight: 500; padding: 8px 14px; border-radius: 999px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 7px;
+    transition: border-color .15s ease, transform .1s ease;
+  }
+  button.refresh:hover { border-color: var(--accent); }
+  button.refresh:active { transform: translateY(1px); }
+  button.refresh:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.refresh svg { transition: transform .6s ease; }
+  button.refresh.spinning svg { transform: rotate(360deg); }
+
+  .offline {
+    display: none; background: var(--warn-bg); color: var(--warn); font-size: 13px; text-align: center;
+    padding: 7px 16px; border-bottom: 1px solid color-mix(in srgb, var(--warn) 25%, transparent);
+  }
+  body.is-offline .offline { display: block; }
+
+  /* ---- Auth gate ---- */
+  .app-main { display: none; }
+  .controls { display: none !important; }
+  body.authed .app-main { display: block; }
+  body.authed .controls { display: flex !important; }
+  .gate { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--bg); }
+  body.authed .gate { display: none; }
+  .gate-card { width: 100%; max-width: 360px; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius); box-shadow: var(--shadow); padding: 30px 28px; }
+  .gate-brand { font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+  .gate-sub { color: var(--muted); font-size: 13px; margin: 4px 0 22px; }
+  .gate form { display: flex; flex-direction: column; gap: 10px; }
+  .gate input { font: inherit; font-size: 14px; padding: 11px 13px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--bg); color: var(--ink); }
+  .gate input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  .gate button.primary { font: inherit; font-size: 14px; font-weight: 600; padding: 11px 13px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; cursor: pointer; margin-top: 4px; transition: background .15s ease; }
+  .gate button.primary:hover { background: var(--accent-ink); }
+  .gate button.primary:disabled { opacity: .55; cursor: default; }
+  .gate .err { color: var(--warn); font-size: 12.5px; min-height: 16px; }
+  .signout { appearance: none; border: 1px solid var(--hairline); background: var(--surface); color: var(--muted); font: inherit; font-size: 13px; padding: 8px 12px; border-radius: 999px; cursor: pointer; }
+  .signout:hover { border-color: var(--accent); color: var(--accent-ink); }
+  .signout:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ---- Overview band ---- */
+  .overview {
+    margin-top: 28px; background: var(--surface); border: 1px solid var(--hairline);
+    border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px 24px 8px;
+    display: grid; grid-template-columns: 1fr; gap: 20px;
+  }
+  .ov-top { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+  .stats { display: flex; gap: 30px; flex-wrap: wrap; }
+  .stat .v { font-size: 26px; font-weight: 650; letter-spacing: -.02em; line-height: 1; font-family: var(--mono); }
+  .stat .l { font-size: 11.5px; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; margin-top: 6px; }
+  .stat .v small { font-size: 14px; color: var(--faint); font-weight: 500; }
+  .stat.progress .bar { width: 132px; height: 8px; background: var(--ring-track); border-radius: 999px; overflow: hidden; margin-bottom: 8px; }
+  .stat.progress .bar > i { display: block; height: 100%; background: var(--ring); border-radius: 999px; }
+
+  .ov-chart { position: relative; }
+  .ov-chart .cap { display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px; }
+  .ov-chart svg.area { display: block; width: 100%; height: 116px; }
+  .ov-axis { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; color: var(--faint); margin-top: 4px; padding-bottom: 12px; }
+
+  /* ---- Grid ---- */
+  .grid { margin-top: 20px; display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(370px, 1fr)); }
+
+  /* ---- Card ---- */
+  .card {
+    position: relative; background: var(--surface); border: 1px solid var(--hairline);
+    border-left: 3px solid var(--stripe, var(--idle)); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 20px 22px 16px; display: flex; flex-direction: column; gap: 16px; min-width: 0;
+  }
+  .card[data-status="active"]   { --stripe: var(--ok); }
+  .card[data-status="paused"]   { --stripe: var(--warn); }
+  .card[data-status="shipped"]  { --stripe: var(--info); }
+  .card[data-status="archived"] { --stripe: var(--idle); }
+
+  .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .card-title { margin: 0; font-size: 17.5px; font-weight: 600; letter-spacing: -.01em; }
+  .card-title a { text-decoration: none; }
+  .card-title a:hover { color: var(--accent-ink); }
+  .repo-name { display: block; margin-top: 2px; font-family: var(--mono); font-size: 11.5px; color: var(--faint); }
+
+  .pill { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+  .pill.active   { color: var(--ok);   background: var(--ok-bg); }
+  .pill.paused   { color: var(--warn); background: var(--warn-bg); }
+  .pill.shipped  { color: var(--info); background: var(--info-bg); }
+  .pill.archived, .pill.unknown { color: var(--idle); background: var(--idle-bg); }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 60%, transparent); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 50%,transparent)} 70%{box-shadow:0 0 0 6px transparent} 100%{box-shadow:0 0 0 0 transparent} }
+
+  /* charts inside card */
+  .charts { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; background: var(--panel); border-radius: 10px; padding: 12px 16px; }
+  .chart { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .ring-wrap { align-items: center; text-align: center; }
+  svg.ring { display: block; width: 66px; height: 66px; }
+  .ring-pct { font-family: var(--mono); font-size: 15px; font-weight: 600; fill: var(--accent-ink); }
+  svg.spark { display: block; width: 100%; height: 46px; }
+  .spark .bar { fill: var(--ring); opacity: .5; }
+  .spark .bar.recent { opacity: 1; }
+  .spark .bar.empty { fill: var(--ring-track); opacity: 1; }
+  .chart-cap { font-size: 10.5px; color: var(--faint); text-transform: uppercase; letter-spacing: .05em; }
+  .chart-cap b { display: block; font-size: 13px; color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: 600; margin-top: 1px; }
+  .spark-head { display: flex; justify-content: space-between; align-items: baseline; }
+
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--muted); }
+  .meta .k { color: var(--faint); }
+  .meta .milestone { color: var(--accent-ink); font-weight: 500; }
+
+  .sec { display: flex; flex-direction: column; gap: 7px; }
+  .sec > h3 { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--faint); }
+  .status-text { margin: 0; font-size: 14px; color: #322f2b; }
+
+  ul.roadmap { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  ul.roadmap li { display: flex; gap: 9px; font-size: 13.5px; color: #322f2b; align-items: flex-start; }
+  ul.roadmap .box { flex: none; margin-top: 2px; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--hairline); display: grid; place-items: center; }
+  ul.roadmap li.done .box { background: var(--accent); border-color: var(--accent); }
+  ul.roadmap li.done .box svg { display: block; }
+  ul.roadmap li.done span { color: var(--faint); text-decoration: line-through; }
+  ul.roadmap .box svg { display: none; }
+  .empty-note { font-size: 13px; color: var(--faint); font-style: italic; margin: 0; }
+
+  ol.log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  ol.log li { display: grid; grid-template-columns: 58px 1fr; gap: 10px; font-size: 13px; align-items: baseline; }
+  ol.log .when { font-family: var(--mono); font-size: 11px; color: var(--faint); white-space: nowrap; }
+  ol.log .what { color: #322f2b; min-width: 0; overflow-wrap: anywhere; }
+  ol.log .what a { text-decoration: none; color: inherit; }
+  ol.log .what a:hover { color: var(--accent-ink); text-decoration: underline; }
+
+  .card-foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--hairline); display: flex; gap: 18px; }
+  .card-foot a { font-size: 12.5px; color: var(--muted); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; }
+  .card-foot a:hover { color: var(--accent-ink); }
+  .card-foot a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+
+  .skeleton { background: linear-gradient(90deg,#f0eee9 25%,#f6f4ef 37%,#f0eee9 63%); background-size: 400% 100%; border-radius: 6px; height: 12px; animation: sk 1.4s ease infinite; }
+  @keyframes sk { 0%{background-position:100% 0} 100%{background-position:-100% 0} }
+  .card-err { font-size: 13px; color: var(--warn); }
+  .card-err a { color: inherit; }
+
+  footer.foot { margin-top: 40px; text-align: center; color: var(--faint); font-size: 12px; }
+  footer.foot code { font-family: var(--mono); }
+
+  @media (max-width: 560px) {
+    .wrap { padding: 0 16px 72px; }
+    .top-inner { padding: 18px 16px 16px; }
+    .overview { padding: 18px 16px 6px; }
+    .stats { gap: 20px; }
+    .grid { grid-template-columns: 1fr; gap: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+  <div class="gate" id="gate">
+    <div class="gate-card">
+      <div class="gate-brand">Projects</div>
+      <div class="gate-sub">Sign in to view the dashboard.</div>
+      <form id="loginForm">
+        <input id="email" type="email" placeholder="Email" autocomplete="username" required />
+        <input id="password" type="password" placeholder="Password" autocomplete="current-password" required />
+        <button type="submit" class="primary" id="loginBtn">Sign in</button>
+        <div class="err" id="authErr" role="alert"></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="offline">Offline — showing the last data fetched while online.</div>
+
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand">
+        <h1>Projects</h1>
+        <p>Live status, roadmap and history — pulled from each repo on load.</p>
+      </div>
+      <div class="controls">
+        <span class="stamp" id="stamp"></span>
+        <button class="refresh" id="refresh" type="button" aria-label="Refresh all projects">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          Refresh
+        </button>
+        <button class="signout" id="signout" type="button">Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap app-main">
+    <section class="overview" id="overview" aria-label="Overview" hidden></section>
+    <section class="grid" id="grid"></section>
+    <footer class="foot">
+      Reads each project's <code>CLAUDE.md</code> (Status &amp; Roadmap) and its git commit history.
+      Roadmap is hand-maintained; everything else is live.
+    </footer>
+  </main>
+
+<script type="module">
+/* ============================================================
+   Registry — the ONLY project data baked in. Status, roadmap,
+   changelog, charts and links are all fetched live.
+
+   Private repos: set PROXY to a Cloudflare Worker that holds a
+   GitHub token server-side and forwards /raw/... and /commits/...
+   Left null = talk to GitHub directly (works for public repos).
+   ============================================================ */
+const PROXY = null;
+
+/* Supabase auth gate — reuses the shared `realestate` project.
+   The anon key is public-safe (it only permits what RLS allows);
+   it is NOT a secret. The login gates the UI; it does not (and on a
+   static public site cannot) hide the underlying public-repo data.
+   A future Worker proxy would verify this session server-side to
+   protect any PRIVATE repos. */
+const SUPABASE_URL = "https://wqkhjbmsciuhwdqsdsni.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indxa2hqYm1zY2l1aHdkcXNkc25pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE5NzkzMTMsImV4cCI6MjA5NzU1NTMxM30.cAWtGGE42k_GeSQRE1ZnFZIXK2EOat35-xnaF2Gczsc";
+let sb = null;
+const PROJECTS = [
+  { owner: "silkham", repo: "Investing",      branch: "main", path: "CLAUDE.md" },
+  { owner: "silkham", repo: "Fitnesstracker", branch: "main", path: "CLAUDE.md" },
+  { owner: "silkham", repo: "lexie-and-me",   branch: "main", path: "CLAUDE.md" },
+  { owner: "silkham", repo: "realestate",     branch: "main", path: "CLAUDE.md" },
+];
+const WEEKS = 12;           // sparkline / activity window
+const COMMITS_FETCHED = 100; // GitHub API page max
+const COMMITS_SHOWN = 5;     // rows in the "Recent" list
+
+/* ---------- URLs ---------- */
+const rawUrl = p => PROXY
+  ? `${PROXY}/raw/${p.owner}/${p.repo}/${p.branch}/${p.path}`
+  : `https://raw.githubusercontent.com/${p.owner}/${p.repo}/${p.branch}/${p.path}`;
+const commitsUrl = p => PROXY
+  ? `${PROXY}/commits/${p.owner}/${p.repo}?per_page=${COMMITS_FETCHED}`
+  : `https://api.github.com/repos/${p.owner}/${p.repo}/commits?per_page=${COMMITS_FETCHED}`;
+const repoHtmlUrl = p => `https://github.com/${p.owner}/${p.repo}`;
+
+/* ---------- helpers ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+function el(tag, cls, txt) { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
+function esc(s) { const d = document.createElement("div"); d.textContent = s == null ? "" : s; return d.innerHTML; }
+
+function relTime(iso) {
+  const s = Math.round((Date.now() - new Date(iso)) / 1000), d = Math.floor(s / 86400);
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s / 60) + "m ago";
+  if (s < 86400) return Math.floor(s / 3600) + "h ago";
+  if (d < 30) return d + "d ago";
+  if (d < 365) return Math.floor(d / 30) + "mo ago";
+  return Math.floor(d / 365) + "y ago";
+}
+function fmtDate(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return isNaN(d) ? esc(iso) : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+// commit dates -> counts per week, index 0 = oldest week, last = current week
+function weeklyBuckets(dates, weeks = WEEKS) {
+  const b = new Array(weeks).fill(0), now = Date.now(), wk = 7 * 86400e3;
+  for (const iso of dates) {
+    const idx = Math.floor((now - new Date(iso)) / wk);
+    if (idx >= 0 && idx < weeks) b[weeks - 1 - idx]++;
+  }
+  return b;
+}
+
+/* ---------- SVG charts ---------- */
+function donutSVG(pct) {
+  const size = 66, sw = 7, r = (size - sw) / 2, c = 2 * Math.PI * r, off = c * (1 - pct / 100);
+  return `<svg class="ring" viewBox="0 0 ${size} ${size}" role="img" aria-label="${Math.round(pct)}% of roadmap done">
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--ring-track)" stroke-width="${sw}"/>
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--ring)" stroke-width="${sw}"
+      stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"
+      transform="rotate(-90 ${size/2} ${size/2})"/>
+    <text class="ring-pct" x="50%" y="50%" text-anchor="middle" dominant-baseline="central">${Math.round(pct)}%</text>
+  </svg>`;
+}
+function sparkSVG(buckets) {
+  const w = 160, h = 46, n = buckets.length, gap = 3, bw = (w - gap * (n - 1)) / n, max = Math.max(1, ...buckets);
+  let bars = "";
+  buckets.forEach((v, i) => {
+    const bh = v === 0 ? 2 : Math.max(3, (v / max) * (h - 5));
+    const cls = v === 0 ? "bar empty" : (i >= n - 2 ? "bar recent" : "bar");
+    bars += `<rect class="${cls}" x="${(i*(bw+gap)).toFixed(1)}" y="${(h-bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="1.5"><title>${v} commit${v===1?"":"s"}</title></rect>`;
+  });
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Weekly commit activity">${bars}</svg>`;
+}
+function areaSVG(buckets) {
+  const w = 820, h = 116, pad = 4, n = buckets.length, max = Math.max(1, ...buckets);
+  const step = (w - pad * 2) / (n - 1);
+  const pts = buckets.map((v, i) => [pad + i * step, h - pad - (v / max) * (h - pad * 2 - 2)]);
+  const line = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+  const area = `M${pad} ${h - pad} ${pts.map(p => "L" + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ")} L${w - pad} ${h - pad} Z`;
+  const dots = pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i === n-1 ? 3.5 : 2}" fill="${i === n-1 ? "var(--accent-ink)" : "var(--ring)"}"/>`).join("");
+  return `<svg class="area" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Aggregate weekly commit activity">
+    <defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="var(--ring)" stop-opacity="0.28"/><stop offset="1" stop-color="var(--ring)" stop-opacity="0"/>
+    </linearGradient></defs>
+    <path d="${area}" fill="url(#ag)"/>
+    <path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    ${dots}
+  </svg>`;
+}
+
+/* ---------- CLAUDE.md parsing ---------- */
+function parseFrontmatter(text) {
+  const m = text.match(/^﻿?---\s*\n([\s\S]*?)\n---\s*(?:\n|$)/);
+  const fm = {};
+  if (!m) return { fm, body: text };
+  for (const line of m[1].split("\n")) {
+    const kv = line.match(/^([A-Za-z0-9_]+)\s*:\s*(.*)$/);
+    if (kv) fm[kv[1].toLowerCase()] = kv[2].trim().replace(/^["']|["']$/g, "");
+  }
+  return { fm, body: text.slice(m[0].length) };
+}
+function sectionBody(body, name) {
+  const m = body.match(new RegExp("^##\\s+" + name + "\\b.*$", "im"));
+  if (!m) return null;
+  const rest = body.slice(m.index + m[0].length);
+  const next = rest.search(/^##\s+/m);
+  return (next === -1 ? rest : rest.slice(0, next)).trim();
+}
+const stripComments = s => s.replace(/<!--[\s\S]*?-->/g, "").trim();
+function parseStatus(body) {
+  let s = sectionBody(body, "Status");
+  if (!s) return null;
+  s = stripComments(s).replace(/^status:.*$/im, "").replace(/\s*\n\s*/g, " ").trim();
+  return s || null;
+}
+function parseRoadmap(body) {
+  let s = sectionBody(body, "Roadmap");
+  if (!s) return null;
+  s = stripComments(s);
+  const items = []; let started = false;
+  for (const line of s.split("\n")) {
+    const m = line.match(/^\s*[-*]\s+(?:\[( |x|X)\]\s+)?(.*\S)\s*$/);
+    if (m) { items.push({ done: (m[1] || "").toLowerCase() === "x", text: m[2] }); started = true; }
+    else if (line.trim() === "") continue;
+    else if (started) break;
+  }
+  return items;
+}
+
+/* ---------- fetch ---------- */
+async function getText(url) { const r = await fetch(url, { cache: "no-store" }); if (!r.ok) throw new Error(`${r.status}`); return r.text(); }
+async function getJSON(url) { const r = await fetch(url, { cache: "no-store", headers: { Accept: "application/vnd.github+json" } }); if (!r.ok) throw new Error(`${r.status}`); return r.json(); }
+
+async function loadProject(p) {
+  const data = { p, fm: {}, status: null, roadmap: null, commits: null, error: null };
+  try {
+    const { fm, body } = parseFrontmatter(await getText(rawUrl(p)));
+    data.fm = fm; data.status = parseStatus(body); data.roadmap = parseRoadmap(body);
+  } catch (e) { data.error = "CLAUDE.md " + (e.message || "failed"); }
+  try {
+    const raw = await getJSON(commitsUrl(p));
+    data.commits = raw.map(c => ({
+      date: c.commit.author?.date || c.commit.committer?.date,
+      subject: (c.commit.message || "").split("\n")[0], url: c.html_url,
+    }));
+  } catch (e) { if (!data.error) data.error = "history " + (e.message || "failed"); }
+  return data;
+}
+
+/* ---------- render: card ---------- */
+const SVG_REPO = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v13.5A2.5 2.5 0 0 0 6.5 20H20"/><path d="M8 4h9a1 1 0 0 1 1 1v11H8"/></svg>';
+const SVG_LIVE = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>';
+const SVG_CHECK = '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+
+function iconLink(href, label, svg) {
+  const a = el("a"); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.innerHTML = svg + " " + esc(label); return a;
+}
+function skeletonCard(p) {
+  const card = el("article", "card"); card.dataset.repo = p.repo;
+  const head = el("div", "card-head"); head.append(el("h2", "card-title", p.repo), el("span", "pill unknown", "…")); card.append(head);
+  for (let i = 0; i < 4; i++) { const sk = el("div", "skeleton"); sk.style.width = (92 - i * 16) + "%"; card.append(sk); }
+  return card;
+}
+
+function renderCard(data) {
+  const { p, fm, status, roadmap, commits, error } = data;
+  const card = el("article", "card"); card.dataset.repo = p.repo;
+  const st = (fm.status || "unknown").toLowerCase();
+  card.dataset.status = ["active","paused","shipped","archived"].includes(st) ? st : "unknown";
+
+  const title = fm.project || p.repo;
+  const primaryUrl = fm.live_url || fm.repo || repoHtmlUrl(p);
+  const recent = commits && commits[0] && (Date.now() - new Date(commits[0].date) < 48 * 3600e3);
+
+  // head
+  const head = el("div", "card-head");
+  const h = el("h2", "card-title");
+  const a = el("a"); a.href = primaryUrl; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = title;
+  h.append(a, el("span", "repo-name", `${p.owner}/${p.repo}`));
+  const pill = el("span", "pill " + card.dataset.status);
+  if (recent) pill.append(Object.assign(el("span", "live-dot"), {}));
+  pill.append(document.createTextNode(fm.status || "unknown"));
+  head.append(h, pill); card.append(head);
+
+  if (error && !status && !commits) {
+    const e = el("p", "card-err");
+    e.innerHTML = `Couldn't load — ${esc(error)}. <a href="${esc(rawUrl(p))}" target="_blank" rel="noopener">open CLAUDE.md</a>`;
+    card.append(e); return card;
+  }
+
+  // charts
+  const done = roadmap ? roadmap.filter(r => r.done).length : 0;
+  const total = roadmap ? roadmap.length : 0;
+  const pct = total ? (done / total) * 100 : 0;
+  const buckets = commits ? weeklyBuckets(commits.map(c => c.date)) : new Array(WEEKS).fill(0);
+  const total30 = commits ? commits.filter(c => Date.now() - new Date(c.date) < 30 * 86400e3).length : 0;
+
+  const charts = el("div", "charts");
+  const ring = el("div", "chart ring-wrap");
+  ring.innerHTML = donutSVG(pct) + `<div class="chart-cap">Roadmap<b>${done}/${total} done</b></div>`;
+  const spark = el("div", "chart spark-wrap");
+  const lastTxt = commits && commits[0] ? relTime(commits[0].date) : "—";
+  spark.innerHTML = `<div class="spark-head chart-cap">Commits / week<span>${total30} in 30d</span></div>` + sparkSVG(buckets) + `<div class="chart-cap" style="margin-top:2px">Last commit<b style="display:inline;margin-left:4px">${esc(lastTxt)}</b></div>`;
+  charts.append(ring, spark); card.append(charts);
+
+  // meta
+  if (fm.last_updated || fm.next_milestone) {
+    const meta = el("div", "meta");
+    if (fm.last_updated) { const s = el("span"); s.innerHTML = `<span class="k">Updated</span> ${fmtDate(fm.last_updated)}`; meta.append(s); }
+    if (fm.next_milestone) { const s = el("span", "milestone"); s.innerHTML = `<span class="k" style="font-weight:400">Next</span> ${esc(fm.next_milestone)}`; meta.append(s); }
+    card.append(meta);
+  }
+
+  // status
+  if (status) { const sec = el("div", "sec"); sec.append(el("h3", null, "Status"), el("p", "status-text", status)); card.append(sec); }
+
+  // roadmap
+  { const sec = el("div", "sec"); sec.append(el("h3", null, "Roadmap"));
+    if (roadmap && roadmap.length) {
+      const ul = el("ul", "roadmap");
+      for (const it of roadmap) { const li = el("li", it.done ? "done" : ""); const box = el("span", "box"); box.innerHTML = SVG_CHECK; li.append(box, el("span", null, it.text)); ul.append(li); }
+      sec.append(ul);
+    } else sec.append(el("p", "empty-note", "No roadmap items yet — add some to this repo's CLAUDE.md."));
+    card.append(sec);
+  }
+
+  // recent history
+  { const sec = el("div", "sec"); sec.append(el("h3", null, "Recent history"));
+    if (commits && commits.length) {
+      const ol = el("ol", "log");
+      for (const c of commits.slice(0, COMMITS_SHOWN)) {
+        const li = el("li");
+        const when = el("span", "when", relTime(c.date)); when.title = fmtDate(c.date);
+        const what = el("span", "what");
+        const link = el("a"); link.href = c.url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = c.subject;
+        what.append(link); li.append(when, what); ol.append(li);
+      }
+      sec.append(ol);
+    } else if (error) sec.append(el("p", "empty-note", "History unavailable (likely API rate-limited)."));
+    else sec.append(el("p", "empty-note", "No commits found."));
+    card.append(sec);
+  }
+
+  // footer
+  const foot = el("div", "card-foot");
+  foot.append(iconLink(fm.repo || repoHtmlUrl(p), "Repo", SVG_REPO));
+  if (fm.live_url) foot.append(iconLink(fm.live_url, "Live", SVG_LIVE));
+  card.append(foot);
+  return card;
+}
+
+/* ---------- render: overview ---------- */
+function renderOverview(all) {
+  const ov = $("#overview"); ov.hidden = false; ov.innerHTML = "";
+  const loaded = all.filter(d => d.fm && d.fm.status);
+  const active = loaded.filter(d => (d.fm.status || "").toLowerCase() === "active").length;
+  let done = 0, total = 0, c30 = 0;
+  const agg = new Array(WEEKS).fill(0);
+  let topName = "—", topN = -1;
+  for (const d of all) {
+    if (d.roadmap) { done += d.roadmap.filter(r => r.done).length; total += d.roadmap.length; }
+    if (d.commits) {
+      const b = weeklyBuckets(d.commits.map(c => c.date));
+      b.forEach((v, i) => agg[i] += v);
+      const n30 = d.commits.filter(c => Date.now() - new Date(c.date) < 30 * 86400e3).length;
+      c30 += n30;
+      if (n30 > topN) { topN = n30; topName = d.fm.project || d.p.repo; }
+    }
+  }
+  const pct = total ? Math.round((done / total) * 100) : 0;
+
+  const top = el("div", "ov-top");
+  const stats = el("div", "stats");
+  const stat = (v, l, cls) => { const s = el("div", "stat" + (cls ? " " + cls : "")); s.innerHTML = typeof v === "string" ? `<div class="v">${v}</div><div class="l">${l}</div>` : v; return s; };
+  stats.append(
+    stat(`${all.length}`, "Projects"),
+    stat(`${active}`, "Active"),
+    stat(`<div class="bar"><i style="width:${pct}%"></i></div><div class="v" style="font-size:20px">${pct}% <small>${done}/${total}</small></div><div class="l">Roadmap done</div>`, "", "progress"),
+    stat(`${c30}`, "Commits · 30d"),
+    stat(esc(topName), "Most active")
+  );
+  top.append(stats);
+  ov.append(top);
+
+  const chart = el("div", "ov-chart");
+  chart.innerHTML = `<div class="cap"><span>Commit activity · all projects</span><span>last ${WEEKS} weeks</span></div>` + areaSVG(agg) + `<div class="ov-axis"><span>${WEEKS}w ago</span><span>now</span></div>`;
+  ov.append(chart);
+}
+
+/* ---------- orchestration ---------- */
+const grid = $("#grid"), stampEl = $("#stamp"), refreshBtn = $("#refresh");
+function setStamp() { const n = new Date(); stampEl.innerHTML = `<b>Updated</b> ${String(n.getHours()).padStart(2,"0")}:${String(n.getMinutes()).padStart(2,"0")}`; }
+
+let loading = false;
+async function loadAll() {
+  if (loading) return; loading = true; refreshBtn.classList.add("spinning");
+  grid.innerHTML = "";
+  const slots = PROJECTS.map(p => { const s = skeletonCard(p); grid.append(s); return s; });
+  const results = new Array(PROJECTS.length);
+  await Promise.all(PROJECTS.map(async (p, i) => {
+    const data = await loadProject(p); results[i] = data;
+    const card = renderCard(data); slots[i].replaceWith(card); slots[i] = card;
+  }));
+  renderOverview(results);
+  setStamp(); refreshBtn.classList.remove("spinning"); loading = false;
+}
+refreshBtn.addEventListener("click", loadAll);
+
+function updateOnline() { document.body.classList.toggle("is-offline", !navigator.onLine); }
+const isAuthed = () => document.body.classList.contains("authed");
+window.addEventListener("online", () => { updateOnline(); if (isAuthed()) loadAll(); });
+window.addEventListener("offline", updateOnline);
+updateOnline();
+
+/* ---------- auth ---------- */
+const gateErr = $("#authErr"), loginForm = $("#loginForm"), loginBtn = $("#loginBtn"), signoutBtn = $("#signout");
+let loadedOnce = false;
+
+function applySession(session) {
+  if (session) {
+    document.body.classList.add("authed");
+    if (!loadedOnce) { loadedOnce = true; loadAll(); }
+  } else {
+    document.body.classList.remove("authed");
+    loadedOnce = false;
+  }
+}
+
+async function initAuth() {
+  try {
+    const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
+    sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  } catch (e) {
+    gateErr.textContent = "Couldn't reach the sign-in service — check your connection and reload.";
+    return;
+  }
+  const { data: { session } } = await sb.auth.getSession();
+  applySession(session);
+  sb.auth.onAuthStateChange((_evt, s) => applySession(s));
+
+  loginForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    gateErr.textContent = "";
+    loginBtn.disabled = true; loginBtn.textContent = "Signing in…";
+    const { error } = await sb.auth.signInWithPassword({
+      email: $("#email").value.trim(),
+      password: $("#password").value,
+    });
+    if (error) gateErr.textContent = error.message;
+    loginBtn.disabled = false; loginBtn.textContent = "Sign in";
+  });
+  signoutBtn.addEventListener("click", () => sb && sb.auth.signOut());
+}
+initAuth();
+
+if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+</script>
+</body>
+</html>
